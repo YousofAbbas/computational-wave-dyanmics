@@ -1,0 +1,6 @@
+/output/
+/wave
+/wave.exe
+*.obj
+__pycache__/
+.venv/
