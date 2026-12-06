@@ -1,92 +1,123 @@
-# 3D Wave Equation Solver
+# Computational Wave Dynamics
 
-A C++17 finite difference solver for a scalar wave in a cube. A Gaussian pulse spreads from the centre, reaches the walls and reflects. A second run adds a damping layer near each wall to study how much of the disturbance returns to the interior.
+A C++17 finite difference solver for simulating three-dimensional wave propagation. The project investigates how waves propagate, reflect and dissipate under different boundary conditions.
 
-<p align="center"><img src="figures/wave-sections.png" width="600" alt="Displacement magnitude on three intersecting planes at time 0.8"></p>
+## Governing Equation
 
-The three planes cut the field at $x=0$, $y=0$ and $z=0$. The stepped colour scale on white represents displacement magnitude $|u|$. Values above 0.12 share the top colour. Where two translucent planes overlap, their colours blend.
+The wave equation describes the propagation of disturbances through a medium, with applications in acoustics, electromagnetism and mechanics.
 
-## Boundary conditions
-
-![Fixed wall and absorbing layer at the same time step](figures/boundary-comparison.gif)
-
-Left: fixed wall. Right: a damping layer next to the same fixed outer faces.
-
-The two panels use the same initial field, camera, time stamps and colour limits. Watch the field near the centre after the first reflection. A centre-to-face-to-centre trip takes approximately $2/c = 2.35$ model time units.
-
-## Governing equation
-
-For displacement $u(\mathbf{x},t)$ and constant wave speed $c$, the solver advances
+The three-dimensional scalar wave equation is given by
 
 $$
-\frac{\partial^2 u}{\partial t^2}
-+ \gamma(\mathbf{x})\frac{\partial u}{\partial t}
-= c^2\nabla^2 u, \qquad \mathbf{x}\in[-1,1]^3.
+\frac{\partial^2 u}{\partial t^2}=c^2\nabla^2 u
 $$
 
-The pulse starts from rest. At interior nodes the initial displacement and velocity are
+where $u(\mathbf{x},t)$ represents the displacement of the wave field and $c$ is the wave speed.
+
+Introducing a spatially dependent damping term gives
 
 $$
-u(\mathbf{x},0)=\exp\!\left(-\frac{x^2+y^2+z^2}{0.032}\right),
-\qquad \partial_t u(\mathbf{x},0)=0.
+\frac{\partial^2 u}{\partial t^2}+\gamma(\mathbf{x})\frac{\partial u}{\partial t}=c^2\nabla^2 u
 $$
 
-Both runs impose $u=0$ on the outer faces. In the fixed-wall run, $\gamma=0$ everywhere. In the absorbing run, let $d$ be the distance to the nearest face and $L=12h=0.30$ the layer thickness. The implemented damping profile is
+where $\gamma(\mathbf{x})$ determines the strength of damping.
+
+The simulation begins with a Gaussian pulse centred within a cubic domain, $\mathbf{x}\in[-1,1]^3$, with zero initial velocity:
 
 $$
-\gamma(d)=60\left[\max\left(0,1-\frac{d}{L}\right)\right]^2.
+u(\mathbf{x},0)=\exp\left(-\frac{x^2+y^2+z^2}{0.032}\right)
 $$
 
-For the continuous model, the energy balance explains the difference between the runs:
-
 $$
-E=\frac12\int_{\Omega}\left[(\partial_t u)^2+c^2|\nabla u|^2\right]\,dV,
-\qquad
-\frac{dE}{dt}=-\int_{\Omega}\gamma(\mathbf{x})(\partial_t u)^2\,dV.
+\frac{\partial u}{\partial t}(\mathbf{x},0)=0
 $$
 
-The fixed wall reflects the pulse. In the sponge layer, damping removes energy wherever the field has nonzero velocity. Some reflection can still occur.
+## Boundary Conditions
 
-## Discrete update
+<p align="center">
+  <img src="figures/boundary-comparison.gif" width="850" alt="Comparison of reflective and absorbing boundaries">
+</p>
 
-The seven-point spatial stencil uses the six nearest neighbours of each interior grid point $p$. Write their sum minus six times the centre value as $S_p^n$. With centred differences in time, $r=c\Delta t/h$ and $a_p=\gamma_p\Delta t/2$, the update becomes
+<p align="center">
+  <i>Left: reflective boundaries. Right: absorbing boundary layers.</i>
+</p>
+
+Both simulations impose fixed outer boundaries, $u=0$.
+
+In the reflective case, no damping is applied ($\gamma=0$), causing the wave to reflect upon reaching the boundary.
+
+In the absorbing case, a damping layer is introduced near the boundaries to reduce reflections. The damping strength increases towards the outer faces according to
 
 $$
-u_p^{n+1}
-=\frac{2u_p^n-(1-a_p)u_p^{n-1}+r^2 S_p^n}{1+a_p}.
+\gamma(d)=\gamma_{\max}\left[\max\left(0,1-\frac{d}{L}\right)\right]^2
 $$
 
-Three arrays hold the previous, current and next fields. The solver initialises the previous field with $u_p^{-1}=u_p^0+\tfrac12 r^2S_p^0$, using the zero initial velocity. The undamped three-dimensional CFL condition is $3r^2\leq 1$.
+where $d$ is the distance to the nearest boundary, $L$ is the thickness of the damping layer and $\gamma_{\max}$ is the maximum damping strength.
 
-| Quantity | Value |
-|---|---:|
-| Grid | $81^3$ nodes |
-| Grid spacing $h$ | 0.025 |
-| Wave speed $c$ | 0.85 |
-| Time step $\Delta t$ | 0.01 |
-| Courant number $r$ | 0.34 |
-| Time interval | 0 to 3, in model units |
-| Saved fields | Every 5 steps |
-| Animation frames | Every 10 steps, 31 per run |
+The energy of the wave field is given by
 
-## Signed displacement
+$$
+E=\frac{1}{2}\int_\Omega\left[\left(\frac{\partial u}{\partial t}\right)^2+c^2|\nabla u|^2\right]dV
+$$
 
-<p align="center"><img src="figures/signed-surface.png" width="530" alt="Signed displacement as height on the central plane"></p>
+Differentiating with respect to time gives
 
-Height shows $u(x,y,0,t)$ at $t=0.8$. The mesh makes the positive crest and negative trough visible separately. The three-plane view above displays their magnitudes.
+$$
+\frac{dE}{dt}=-\int_\Omega\gamma(\mathbf{x})\left(\frac{\partial u}{\partial t}\right)^2dV
+$$
 
-## Build and reproduce
+Energy is conserved in the continuous undamped system, while the damping layer removes energy from the wave field and reduces reflections.
 
-The figures and comparison GIF are included in `figures/`. Regenerating them requires a C++17 compiler, Python 3 and about 260 MB for the raw fields.
+## Numerical Method
 
-**Linux or macOS** with Make, from the repository root:
+The wave equation is solved using the finite difference method, with second-order centred differences in both space and time.
+
+The spatial Laplacian is approximated using a seven-point stencil, consisting of a central grid point and its six nearest neighbours.
+
+$$
+\nabla^2 u_p^n\approx\frac{\sum_{q\in N(p)}u_q^n-6u_p^n}{h^2}
+$$
+
+Here, $h$ is the grid spacing, $p$ is the central grid point, $n$ is the time step index and $N(p)$ denotes the six neighbouring points.
+
+Defining
+
+$$
+r=\frac{c\Delta t}{h},\qquad a_p=\frac{\gamma_p\Delta t}{2}
+$$
+
+where $\Delta t$ is the time step and $\gamma_p$ is the damping coefficient at point $p$, the discrete update equation becomes
+
+$$
+u_p^{n+1}=\frac{2u_p^n-(1-a_p)u_p^{n-1}+r^2S_p^n}{1+a_p}
+$$
+
+where
+
+$$
+S_p^n=\sum_{q\in N(p)}u_q^n-6u_p^n
+$$
+
+Three arrays store the previous, current and next wave fields, allowing the solution to advance through time without storing the entire simulation in memory.
+
+The undamped solver satisfies the three-dimensional Courant-Friedrichs-Lewy (CFL) stability condition:
+
+$$
+3\left(\frac{c\Delta t}{h}\right)^2\leq 1
+$$
+
+## Build and Reproduce
+
+The numerical solver is implemented in C++17, with visualisations generated using Python and Matplotlib.
+
+**Linux / macOS**
 
 ```sh
 python3 -m pip install -r requirements.txt
 make figures
 ```
 
-**Windows**, from an x64 Visual Studio Developer Command Prompt:
+**Windows**
 
 ```bat
 cl /std:c++17 /O2 /EHsc src\wave.cpp /Fe:wave.exe
@@ -95,4 +126,6 @@ py -m pip install -r requirements.txt
 py render.py
 ```
 
-`src/wave.cpp` runs both simulations and writes native 32-bit floating-point arrays to `output/`, with x varying fastest. `render.py` reads these fields, interpolates the central slices and writes the two stills and the synchronised comparison GIF. To change only the plotting style, rerun the renderer using the saved fields.
+`src/wave.cpp` runs both simulations and stores the numerical solutions in `output/`.
+
+`render.py` processes the saved wave fields and generates the visualisations in `figures/`.
